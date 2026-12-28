@@ -36,7 +36,13 @@ public final class ReKeysClient implements ClientModInitializer {
         com.rekeys.keybind.OpenSettingsKey.register();
         LayoutActivationKeys.registerAll();
         KeyLayout active = find(config.activeLayoutId);
-        if (active != null) activate(active.id);
+        if (active != null) {
+            BindingManager.ApplyResult result = BindingManager.apply(active);
+            if (!result.successful()) {
+                System.err.println("[ReKeys] Saved active layout could not be applied: 0/"
+                        + result.requested() + " bindings matched.");
+            }
+        }
     }
 
     public void openScreen() { MinecraftClient.getInstance().setScreen(new ReKeysScreen()); }
