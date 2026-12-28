@@ -9,7 +9,9 @@ base { archivesName = project.archives_base_name }
 
 loom {
     mixin {
-        defaultRefmapName = "rekeys-refmap.json"
+        // Loom 1.12+ remaps Mixin annotations in remapJar by default.
+        // Keep this explicit: no legacy AP/refmap is required for this accessor.
+        useLegacyMixinAp = false
     }
 }
 
