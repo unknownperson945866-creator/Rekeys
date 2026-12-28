@@ -4,6 +4,7 @@ import com.rekeys.layout.KeyLayout;
 import com.rekeys.mixin.KeyBindingAccessor;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+
 import java.util.*;
 
 public final class BindingManager {
@@ -14,7 +15,7 @@ public final class BindingManager {
         layout.name = name;
         for (var entry : KeyBindingAccessor.rekeys$getKeysById().entrySet()) {
             if (entry.getKey().startsWith("key.rekeys.")) continue;
-            layout.bindings.put(entry.getKey(), entry.getValue().getBoundKey().getTranslationKey());
+            layout.bindings.put(entry.getKey(), entry.getValue().getBoundKeyTranslationKey());
         }
         return layout;
     }
