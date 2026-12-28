@@ -10,6 +10,10 @@ import java.util.*;
 public final class BindingManager {
     private BindingManager() {}
 
+    public record ApplyResult(int requested, int applied, int missing, int invalid, List<String> errors) {
+        public boolean successful() { return applied > 0; }
+    }
+
     public static KeyLayout capture(String name) {
         KeyLayout layout = new KeyLayout();
         layout.name = name;
@@ -20,28 +24,58 @@ public final class BindingManager {
         return layout;
     }
 
-    public static int apply(KeyLayout layout) {
+    public static ApplyResult apply(KeyLayout layout) {
         Map<String, KeyBinding> all = KeyBindingAccessor.rekeys$getKeysById();
-        int applied = 0;
-        for (var entry : layout.bindings.entrySet()) {
-            if (entry.getKey().startsWith("key.rekeys.")) continue;
-            KeyBinding binding = all.get(entry.getKey());
-            if (binding == null || entry.getValue() == null) continue;
-            try {
-                binding.setBoundKey(InputUtil.fromTranslationKey(entry.getValue()));
-                applied++;
-            } catch (RuntimeException ignored) { }
+        int requested = 0, applied = 0, missing = 0, invalid = 0;
+        List<String> errors = new ArrayList<>();
+
+        if (layout == null || layout.bindings == null) {
+            return new ApplyResult(0, 0, 0, 1, List.of("Layout or binding map is missing."));
         }
+
+        for (var entry : layout.bindings.entrySet()) {
+            String id = entry.getKey();
+            if (id == null || id.startsWith("key.rekeys.")) continue;
+            requested++;
+
+            KeyBinding binding = all.get(id);
+            if (binding == null) {
+                missing++;
+                continue;
+            }
+
+            String translationKey = entry.getValue();
+            if (translationKey == null || translationKey.isBlank()) {
+                invalid++;
+                errors.add(id + ": empty key value");
+                continue;
+            }
+
+            try {
+                InputUtil.Key key = InputUtil.fromTranslationKey(translationKey);
+                if (key == null) {
+                    invalid++;
+                    errors.add(id + ": key could not be decoded");
+                    continue;
+                }
+                binding.setBoundKey(key);
+                applied++;
+            } catch (RuntimeException error) {
+                invalid++;
+                errors.add(id + ": " + error.getClass().getSimpleName() + ": " + error.getMessage());
+            }
+        }
+
         KeyBinding.updateKeysByCode();
         KeyBinding.unpressAll();
-        return applied;
+        return new ApplyResult(requested, applied, missing, invalid, List.copyOf(errors));
     }
 
     public static Map<String, String> conflicts(KeyLayout layout) {
         Map<String, String> seen = new HashMap<>(), conflicts = new LinkedHashMap<>();
         for (var entry : layout.bindings.entrySet()) {
             String key = entry.getValue();
-            if (key == null || key.endsWith(".unbound")) continue;
+            if (key == null || key.endsWith(".unbound") || key.endsWith(".unknown")) continue;
             String previous = seen.putIfAbsent(key, entry.getKey());
             if (previous != null) conflicts.put(entry.getKey(), previous);
         }
