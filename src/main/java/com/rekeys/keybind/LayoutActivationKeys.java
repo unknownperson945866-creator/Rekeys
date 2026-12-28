@@ -3,6 +3,7 @@ package com.rekeys.keybind;
 import com.rekeys.ReKeysClient;
 import com.rekeys.layout.KeyLayout;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
@@ -21,7 +22,7 @@ public final class LayoutActivationKeys {
     }
 
     public static void register(KeyLayout layout) {
-        if (KEYS.containsKey(layout.id)) return;
+        if (layout == null || layout.id == null || KEYS.containsKey(layout.id)) return;
         InputUtil.Key key = parse(layout.activationKey);
         KeyBinding binding = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.rekeys.activate." + layout.id.replace("-", ""),
@@ -35,34 +36,45 @@ public final class LayoutActivationKeys {
         }
     }
 
+    /** Translation key suitable for persistence/export. */
     public static String getBoundKey(String layoutId) {
         KeyBinding binding = KEYS.get(layoutId);
-        return binding == null ? "key.keyboard.unbound" : binding.getBoundKeyTranslationKey();
+        return binding == null ? InputUtil.UNKNOWN_KEY.getTranslationKey() : binding.getBoundKeyTranslationKey();
+    }
+
+    /** Localized label suitable for the settings screen. */
+    public static String getBoundKeyDisplay(String layoutId) {
+        KeyBinding binding = KEYS.get(layoutId);
+        return binding == null ? InputUtil.UNKNOWN_KEY.getLocalizedText().getString()
+                : binding.getBoundKeyLocalizedText().getString();
     }
 
     public static void setBoundKey(KeyLayout layout, InputUtil.Key key) {
+        if (layout == null || key == null) throw new IllegalArgumentException("Layout and key are required.");
         register(layout);
         KeyBinding binding = KEYS.get(layout.id);
+        if (binding == null) throw new IllegalStateException("Activation keybinding could not be registered.");
+
         binding.setBoundKey(key);
         KeyBinding.updateKeysByCode();
         KeyBinding.unpressAll();
         layout.activationKey = key.getTranslationKey();
         ReKeysClient.INSTANCE.saveLayout(layout);
-        MinecraftOptionsSave.save();
+
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.options != null) client.options.write();
     }
 
     private static InputUtil.Key parse(String translation) {
+        if (translation == null || translation.isBlank()
+                || translation.endsWith(".unbound") || translation.endsWith(".unknown")) {
+            return InputUtil.UNKNOWN_KEY;
+        }
         try {
             return InputUtil.fromTranslationKey(translation);
-        } catch (RuntimeException ignored) {
-            return InputUtil.fromKeyCode(new net.minecraft.client.input.KeyInput(GLFW.GLFW_KEY_UNKNOWN, 0, 0));
-        }
-    }
-
-    private static final class MinecraftOptionsSave {
-        static void save() {
-            var client = net.minecraft.client.MinecraftClient.getInstance();
-            if (client.options != null) client.options.write();
+        } catch (RuntimeException error) {
+            System.err.println("[ReKeys] Invalid saved activation key '" + translation + "': " + error.getMessage());
+            return InputUtil.UNKNOWN_KEY;
         }
     }
 }
