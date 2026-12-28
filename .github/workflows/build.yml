@@ -19,10 +19,36 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.2.0"
-      - name: Build
+      - name: Build and run all tests
         run: gradle --no-daemon clean build
+      - name: Verify remapped production JAR
+        shell: bash
+        run: |
+          JAR="build/libs/rekeys-1.0.0.jar"
+          test -s "$JAR"
+          jar tf "$JAR" | grep -q '^fabric.mod.json$'
+          jar tf "$JAR" | grep -q '^com/rekeys/ReKeysClient.class$'
+          echo "Verified installable remapped JAR: $JAR"
+      - name: Report executed test results
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          files = glob.glob("build/test-results/test/TEST-*.xml")
+          if not files:
+              raise SystemExit("No JUnit XML reports found; tests did not produce results.")
+          totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+          for path in files:
+              root = ET.parse(path).getroot()
+              for key in totals:
+                  totals[key] += int(root.attrib.get(key, 0))
+          print("JUnit totals:", totals)
+          if totals["tests"] == 0 or totals["failures"] or totals["errors"]:
+              raise SystemExit("JUnit tests did not pass.")
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: rekeys-build
-          path: build/libs/*.jar
+          name: rekeys-minecraft-1.21.11
+          path: build/libs/rekeys-1.0.0.jar
           if-no-files-found: error

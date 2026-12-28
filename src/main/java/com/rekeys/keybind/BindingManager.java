@@ -2,6 +2,7 @@ package com.rekeys.keybind;
 
 import com.rekeys.layout.KeyLayout;
 import com.rekeys.mixin.KeyBindingAccessor;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 
@@ -10,8 +11,8 @@ import java.util.*;
 public final class BindingManager {
     private BindingManager() {}
 
-    public record ApplyResult(int requested, int applied, int missing, int invalid, List<String> errors) {
-        public boolean successful() { return applied > 0; }
+    public record ApplyResult(int requested, int applied, int unchanged, int missing, int invalid, List<String> errors) {
+        public boolean successful() { return applied > 0 || (requested > 0 && unchanged == requested); }
     }
 
     public static KeyLayout capture(String name) {
@@ -26,53 +27,56 @@ public final class BindingManager {
 
     public static ApplyResult apply(KeyLayout layout) {
         Map<String, KeyBinding> all = KeyBindingAccessor.rekeys$getKeysById();
-        int requested = 0, applied = 0, missing = 0, invalid = 0;
+        int requested = 0, applied = 0, unchanged = 0, missing = 0, invalid = 0;
         List<String> errors = new ArrayList<>();
-
         if (layout == null || layout.bindings == null) {
-            return new ApplyResult(0, 0, 0, 1, List.of("Layout or binding map is missing."));
+            return new ApplyResult(0, 0, 0, 0, 1, List.of("Layout or binding map is missing."));
         }
 
         for (var entry : layout.bindings.entrySet()) {
             String id = entry.getKey();
             if (id == null || id.startsWith("key.rekeys.")) continue;
             requested++;
-
             KeyBinding binding = all.get(id);
             if (binding == null) {
                 missing++;
+                errors.add(id + ": control is not registered in this Minecraft instance.");
                 continue;
             }
-
             String translationKey = entry.getValue();
             if (translationKey == null || translationKey.isBlank()) {
                 invalid++;
-                errors.add(id + ": empty key value");
+                errors.add(id + ": saved key value is empty.");
                 continue;
             }
-
             try {
                 InputUtil.Key key = InputUtil.fromTranslationKey(translationKey);
                 if (key == null) {
                     invalid++;
-                    errors.add(id + ": key could not be decoded");
-                    continue;
+                    errors.add(id + ": saved key value could not be decoded.");
+                } else if (binding.getBoundKey().equals(key)) {
+                    unchanged++;
+                } else {
+                    binding.setBoundKey(key);
+                    applied++;
                 }
-                binding.setBoundKey(key);
-                applied++;
             } catch (RuntimeException error) {
                 invalid++;
-                errors.add(id + ": " + error.getClass().getSimpleName() + ": " + error.getMessage());
+                errors.add(id + ": invalid key '" + translationKey + "' (" + error.getClass().getSimpleName() + ").");
             }
         }
 
         KeyBinding.updateKeysByCode();
         KeyBinding.unpressAll();
-        return new ApplyResult(requested, applied, missing, invalid, List.copyOf(errors));
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.options != null && (applied > 0 || unchanged > 0)) client.options.write();
+        if (requested == 0) errors.add("The layout contains no applicable Minecraft controls.");
+        return new ApplyResult(requested, applied, unchanged, missing, invalid, List.copyOf(errors));
     }
 
     public static Map<String, String> conflicts(KeyLayout layout) {
         Map<String, String> seen = new HashMap<>(), conflicts = new LinkedHashMap<>();
+        if (layout == null || layout.bindings == null) return conflicts;
         for (var entry : layout.bindings.entrySet()) {
             String key = entry.getValue();
             if (key == null || key.endsWith(".unbound") || key.endsWith(".unknown")) continue;
