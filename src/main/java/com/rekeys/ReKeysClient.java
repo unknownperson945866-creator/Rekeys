@@ -10,7 +10,12 @@ import com.rekeys.layout.KeyLayout;
 import com.rekeys.sharing.ShareCode;
 import com.rekeys.storage.LayoutStorage;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
 
 import java.io.IOException;
@@ -26,6 +31,7 @@ public final class ReKeysClient implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         INSTANCE = this;
+        registerPauseMenuButton();
         try {
             storage = new LayoutStorage();
             layouts.addAll(storage.loadAll());
@@ -49,6 +55,51 @@ public final class ReKeysClient implements ClientModInitializer {
             config.previousLayoutId = "";
             persist();
         }
+    }
+
+    private static void registerPauseMenuButton() {
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (!(screen instanceof GameMenuScreen)) return;
+
+            List<ClickableWidget> buttons = Screens.getButtons(screen);
+            for (ClickableWidget widget : buttons) {
+                if (widget instanceof ButtonWidget button
+                        && button.getMessage().getString().equals("ReKeys")) return;
+            }
+
+            final int buttonWidth = 100;
+            final int buttonHeight = 20;
+            final int x = Math.max(4, (screen.width - buttonWidth) / 2);
+            int y = screen.height - buttonHeight - 8;
+            boolean found = false;
+
+            while (y >= 8) {
+                boolean overlaps = false;
+                for (ClickableWidget widget : buttons) {
+                    if (x < widget.getX() + widget.getWidth()
+                            && x + buttonWidth > widget.getX()
+                            && y < widget.getY() + widget.getHeight()
+                            && y + buttonHeight > widget.getY()) {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                if (!overlaps) {
+                    found = true;
+                    break;
+                }
+                y -= buttonHeight + 2;
+            }
+
+            if (!found) {
+                System.err.println("[ReKeys] Could not find a free pause-menu slot for the ReKeys button.");
+                return;
+            }
+
+            buttons.add(ButtonWidget.builder(Text.literal("ReKeys"),
+                    button -> client.setScreen(new ReKeysScreen(screen)))
+                    .dimensions(x, y, buttonWidth, buttonHeight).build());
+        });
     }
 
     public void openScreen() { MinecraftClient.getInstance().setScreen(new ReKeysScreen()); }
