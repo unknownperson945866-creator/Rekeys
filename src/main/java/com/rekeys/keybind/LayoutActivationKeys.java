@@ -68,7 +68,7 @@ public final class LayoutActivationKeys {
             throw new IllegalArgumentException("That key is already assigned to another Minecraft or ReKeys control.");
         }
 
-        InputUtil.Key old = binding.getBoundKey();
+        String old = binding.getBoundKeyTranslationKey();
         String oldSaved = layout.activationKey;
         binding.setBoundKey(key);
         layout.activationKey = key.getTranslationKey();
@@ -79,7 +79,7 @@ public final class LayoutActivationKeys {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.options != null) client.options.write();
         } catch (RuntimeException error) {
-            binding.setBoundKey(old);
+            binding.setBoundKey(InputUtil.fromTranslationKey(old));
             layout.activationKey = oldSaved;
             KeyBinding.updateKeysByCode();
             throw error;
@@ -100,11 +100,11 @@ public final class LayoutActivationKeys {
         for (Map.Entry<String, KeyBinding> entry : KeyBindingAccessor.rekeys$getKeysById().entrySet()) {
             KeyBinding other = entry.getValue();
             if (other == ignored || entry.getKey().startsWith("key.rekeys.activate.")) continue;
-            if (key.equals(other.getBoundKey())) return true;
+            if (key.getTranslationKey().equals(other.getBoundKeyTranslationKey())) return true;
         }
         for (Map.Entry<String, KeyBinding> entry : KEYS.entrySet()) {
             if (entry.getValue() != ignored && ReKeysClient.INSTANCE.find(entry.getKey()) != null
-                    && key.equals(entry.getValue().getBoundKey())) return true;
+                    && key.getTranslationKey().equals(entry.getValue().getBoundKeyTranslationKey())) return true;
         }
         return false;
     }

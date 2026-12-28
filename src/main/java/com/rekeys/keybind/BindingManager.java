@@ -54,15 +54,15 @@ public final class BindingManager {
                 if (key == null) {
                     invalid++;
                     errors.add(id + ": saved key value could not be decoded.");
-                } else if (binding.getBoundKey().equals(key)) {
+                } else if (translationKey.equals(binding.getBoundKeyTranslationKey())) {
                     unchanged++;
                 } else {
-                    InputUtil.Key previous = binding.getBoundKey();
+                    String previous = binding.getBoundKeyTranslationKey();
                     binding.setBoundKey(key);
-                    if (binding.getBoundKey().equals(key)) {
+                    if (translationKey.equals(binding.getBoundKeyTranslationKey())) {
                         applied++;
                     } else {
-                        binding.setBoundKey(previous);
+                        binding.setBoundKey(InputUtil.fromTranslationKey(previous));
                         invalid++;
                         errors.add(id + ": Minecraft did not retain the requested key value.");
                     }
