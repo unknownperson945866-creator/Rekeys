@@ -6,9 +6,11 @@ import com.rekeys.keybind.LayoutActivationKeys;
 import com.rekeys.layout.KeyLayout;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
@@ -132,35 +134,35 @@ public final class ReKeysScreen extends Screen {
         return app.layouts.isEmpty() ? null : app.layouts.get(Math.max(0, Math.min(selected, app.layouts.size() - 1)));
     }
 
-    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    @Override public boolean keyPressed(KeyInput input) {
         if (waitingForActivation) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
                 waitingForActivation = false;
                 status = "Activation key assignment cancelled.";
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+            if (input.key() == GLFW.GLFW_KEY_BACKSPACE) {
                 assignActivation(InputUtil.UNKNOWN_KEY);
                 return true;
             }
-            assignActivation(InputUtil.fromKeyCode(keyCode, scanCode));
+            assignActivation(InputUtil.fromKeyCode(input));
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
-    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    @Override public boolean mouseClicked(Click click, boolean doubled) {
         if (waitingForActivation) {
-            assignActivation(InputUtil.Type.MOUSE.createFromCode(button));
+            assignActivation(InputUtil.Type.MOUSE.createFromCode(click.button()));
             return true;
         }
-        int index = ((int) mouseY - 139) / 19;
-        if (mouseX >= width / 2 - 145 && mouseY >= 139 && index >= 0 && index < app.layouts.size() && index < 9) {
+        int index = ((int) click.y() - 139) / 19;
+        if (click.x() >= width / 2 - 145 && click.y() >= 139 && index >= 0 && index < app.layouts.size() && index < 9) {
             selected = index;
             name.setText(app.layouts.get(index).name);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     private void assignActivation(InputUtil.Key key) {
