@@ -2,6 +2,7 @@ package com.rekeys.keybind;
 
 import com.rekeys.ReKeysClient;
 import com.rekeys.layout.KeyLayout;
+import com.rekeys.mixin.KeyBindingAccessor;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
@@ -23,14 +24,10 @@ public final class LayoutActivationKeys {
     public static void register(KeyLayout layout) {
         if (layout == null || layout.id == null || layout.id.isBlank() || KEYS.containsKey(layout.id)) return;
         InputUtil.Key key = parse(layout.activationKey);
-        if (!key.equals(InputUtil.UNKNOWN_KEY)) {
-            for (Map.Entry<String, KeyBinding> entry : KEYS.entrySet()) {
-                if (ReKeysClient.INSTANCE.find(entry.getKey()) != null && entry.getValue().getBoundKey().equals(key)) {
-                    System.err.println("[ReKeys] Duplicate activation key on layout '" + layout.name + "'; leaving it unbound.");
-                    key = InputUtil.UNKNOWN_KEY;
-                    break;
-                }
-            }
+        if (hasConflict(key, null)) {
+            System.err.println("[ReKeys] Saved activation key for '" + layout.name
+                    + "' conflicts with another Minecraft control; leaving it unbound.");
+            key = InputUtil.UNKNOWN_KEY;
         }
         KeyBinding binding = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.rekeys.activate." + layout.id.replace("-", ""),
@@ -67,11 +64,8 @@ public final class LayoutActivationKeys {
         KeyBinding binding = KEYS.get(layout.id);
         if (binding == null) throw new IllegalStateException("Activation keybinding could not be registered.");
 
-        for (Map.Entry<String, KeyBinding> entry : KEYS.entrySet()) {
-            if (!entry.getKey().equals(layout.id) && ReKeysClient.INSTANCE.find(entry.getKey()) != null
-                    && !key.equals(InputUtil.UNKNOWN_KEY) && entry.getValue().getBoundKey().equals(key)) {
-                throw new IllegalArgumentException("That key is already assigned to another layout.");
-            }
+        if (hasConflict(key, binding)) {
+            throw new IllegalArgumentException("That key is already assigned to another Minecraft or ReKeys control.");
         }
 
         InputUtil.Key old = binding.getBoundKey();
@@ -99,6 +93,20 @@ public final class LayoutActivationKeys {
             KeyBinding.updateKeysByCode();
             KeyBinding.unpressAll();
         }
+    }
+
+    private static boolean hasConflict(InputUtil.Key key, KeyBinding ignored) {
+        if (key == null || key.equals(InputUtil.UNKNOWN_KEY)) return false;
+        for (Map.Entry<String, KeyBinding> entry : KeyBindingAccessor.rekeys$getKeysById().entrySet()) {
+            KeyBinding other = entry.getValue();
+            if (other == ignored || entry.getKey().startsWith("key.rekeys.activate.")) continue;
+            if (key.equals(other.getBoundKey())) return true;
+        }
+        for (Map.Entry<String, KeyBinding> entry : KEYS.entrySet()) {
+            if (entry.getValue() != ignored && ReKeysClient.INSTANCE.find(entry.getKey()) != null
+                    && key.equals(entry.getValue().getBoundKey())) return true;
+        }
+        return false;
     }
 
     private static InputUtil.Key parse(String translation) {

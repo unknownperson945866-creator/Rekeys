@@ -14,10 +14,17 @@ import java.util.*;
 
 public final class LayoutStorage {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private final Path root = FabricLoader.getInstance().getConfigDir().resolve("rekeys");
-    private final Path dir = root.resolve("layouts");
+    private final Path root;
+    private final Path dir;
 
     public LayoutStorage() throws IOException {
+        this(FabricLoader.getInstance().getConfigDir().resolve("rekeys"));
+    }
+
+    /** Injectable root for deterministic storage tests. */
+    public LayoutStorage(Path root) throws IOException {
+        this.root = Objects.requireNonNull(root, "root");
+        this.dir = root.resolve("layouts");
         Files.createDirectories(dir);
         Files.createDirectories(root.resolve("backups"));
     }
@@ -45,9 +52,9 @@ public final class LayoutStorage {
                         if (!path.equals(pathFor(layout.id))) Files.deleteIfExists(path);
                     }
                     out.add(layout);
-                } catch (RuntimeException error) {
+                } catch (RuntimeException | IOException error) {
                     System.err.println("[ReKeys] Could not load " + path.getFileName()
-                            + "; file was preserved: " + error.getMessage());
+                            + "; file was preserved and other layouts will continue loading: " + error.getMessage());
                 }
             }
         }

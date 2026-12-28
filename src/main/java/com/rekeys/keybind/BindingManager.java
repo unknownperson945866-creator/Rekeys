@@ -57,8 +57,15 @@ public final class BindingManager {
                 } else if (binding.getBoundKey().equals(key)) {
                     unchanged++;
                 } else {
+                    InputUtil.Key previous = binding.getBoundKey();
                     binding.setBoundKey(key);
-                    applied++;
+                    if (binding.getBoundKey().equals(key)) {
+                        applied++;
+                    } else {
+                        binding.setBoundKey(previous);
+                        invalid++;
+                        errors.add(id + ": Minecraft did not retain the requested key value.");
+                    }
                 }
             } catch (RuntimeException error) {
                 invalid++;
