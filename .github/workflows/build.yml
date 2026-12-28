@@ -21,7 +21,7 @@ jobs:
           gradle-version: "9.2.0"
       - name: Build and run all tests
         run: gradle --no-daemon clean build
-      - name: Verify remapped production JAR
+      - name: Verify remapped production JAR and mod icon
         shell: bash
         run: |
           set -euo pipefail
@@ -32,6 +32,12 @@ jobs:
           jar tf "$JAR" | grep -qx 'com/rekeys/ReKeysClient.class'
           jar tf "$JAR" | grep -qx 'com/rekeys/mixin/KeyBindingAccessor.class'
           jar tf "$JAR" | grep -qx 'rekeys.mixins.json'
+          jar tf "$JAR" | grep -qx 'assets/rekeys/icon.png'
+
+          unzip -p "$JAR" fabric.mod.json > build/fabric.mod.production.json
+          grep -q '"icon":"assets/rekeys/icon.png"' build/fabric.mod.production.json
+          unzip -p "$JAR" assets/rekeys/icon.png > build/verified-icon.png
+          file build/verified-icon.png | grep -q 'PNG image data, 256 x 256'
 
           if jar tf "$JAR" | grep -q 'GameMenuScreenMixin'; then
             echo "Obsolete GameMenuScreenMixin is still packaged."
@@ -53,7 +59,6 @@ jobs:
             exit 1
           fi
 
-          # Inspect the actual remapped accessor annotation in the production JAR.
           javap -v -classpath "$JAR" com.rekeys.mixin.KeyBindingAccessor > build/accessor-production.txt
           grep -q 'org.spongepowered.asm.mixin.gen.Accessor' build/accessor-production.txt
           if grep -q 'KEYS_BY_ID' build/accessor-production.txt; then
@@ -61,16 +66,13 @@ jobs:
             cat build/accessor-production.txt
             exit 1
           fi
-          # Yarn 1.21.11+build.4 maps KeyBinding.KEYS_BY_ID to intermediary field_1657.
           if ! grep -q 'field_1657' build/accessor-production.txt; then
-            echo "Expected intermediary target field_1657 was not found in the production accessor."
+            echo "Expected intermediary target field_1657 was not found."
             cat build/accessor-production.txt
             exit 1
           fi
           echo "Verified KeyBinding.KEYS_BY_ID -> intermediary field_1657."
-          echo "Production accessor annotation after remapping:"
-          grep -A4 -B2 'org.spongepowered.asm.mixin.gen.Accessor' build/accessor-production.txt || true
-          echo "Verified remapped production JAR: $JAR"
+          echo "Verified production JAR includes the 256x256 ReKeys icon."
       - name: Report executed test results
         if: always()
         shell: bash
