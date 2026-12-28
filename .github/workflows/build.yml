@@ -61,6 +61,13 @@ jobs:
             cat build/accessor-production.txt
             exit 1
           fi
+          # Yarn 1.21.11+build.4 maps KeyBinding.KEYS_BY_ID to intermediary field_1657.
+          if ! grep -q 'field_1657' build/accessor-production.txt; then
+            echo "Expected intermediary target field_1657 was not found in the production accessor."
+            cat build/accessor-production.txt
+            exit 1
+          fi
+          echo "Verified KeyBinding.KEYS_BY_ID -> intermediary field_1657."
           echo "Production accessor annotation after remapping:"
           grep -A4 -B2 'org.spongepowered.asm.mixin.gen.Accessor' build/accessor-production.txt || true
           echo "Verified remapped production JAR: $JAR"
