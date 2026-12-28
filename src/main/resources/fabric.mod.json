@@ -1,5 +1,6 @@
 {
- "schemaVersion":1,"id":"rekeys","version":"${version}","name":"ReKeys","description":"Save, switch, and share complete Minecraft keybind layouts.","authors":["ReKeys Contributors"],"environment":"client",
+ "schemaVersion":1,"id":"rekeys","version":"${version}","name":"ReKeys","icon":"assets/rekeys/icon.png","description":"Save, switch, and share complete Minecraft keybind layouts.",
+ "authors":["ReKeys Contributors"],"environment":"client",
  "entrypoints":{"client":["com.rekeys.ReKeysClient"]},"mixins":["rekeys.mixins.json"],
  "depends":{"fabricloader":">=0.16.0","minecraft":"~1.21.11","java":">=21","fabric-api":"*"}
 }
