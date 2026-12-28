@@ -3,7 +3,6 @@ package com.rekeys.keybind;
 import com.rekeys.ReKeysClient;
 import com.rekeys.layout.KeyLayout;
 import com.rekeys.mixin.KeyBindingAccessor;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -29,9 +28,18 @@ public final class LayoutActivationKeys {
                     + "' conflicts with another Minecraft control; leaving it unbound.");
             key = InputUtil.UNKNOWN_KEY;
         }
-        KeyBinding binding = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.rekeys.activate." + layout.id.replace("-", ""),
-                key.getCategory(), key.getCode(), ReKeysKeyCategories.MAIN));
+        String bindingId = "key.rekeys.activate." + layout.id.replace("-", "");
+        KeyBinding existing = KeyBinding.byId(bindingId);
+        if (existing != null) {
+            // Recover a stale entry left by an interrupted reload without registering twice.
+            KeyBindingAccessor.rekeys$getKeysById().remove(bindingId, existing);
+            KeyBinding.updateKeysByCode();
+        }
+        // Fabric's helper intentionally rejects registrations after GameOptions is created.
+        // The vanilla constructor registers this binding in KeyBinding's runtime lookup maps;
+        // ReKeys persists its own activation value in the layout JSON, not options.txt.
+        KeyBinding binding = new KeyBinding(bindingId, key.getCategory(), key.getCode(),
+                ReKeysKeyCategories.MAIN);
         binding.setBoundKey(key);
         KEYS.put(layout.id, binding);
         KeyBinding.updateKeysByCode();
@@ -93,6 +101,7 @@ public final class LayoutActivationKeys {
         KeyBinding binding = KEYS.remove(layoutId);
         if (binding != null) {
             binding.setBoundKey(InputUtil.UNKNOWN_KEY);
+            KeyBindingAccessor.rekeys$getKeysById().remove(binding.getId(), binding);
             KeyBinding.updateKeysByCode();
             KeyBinding.unpressAll();
         }

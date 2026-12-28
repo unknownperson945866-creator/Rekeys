@@ -21,6 +21,7 @@ import java.util.List;
 
 public final class ReKeysScreen extends Screen {
     private final ReKeysClient app = ReKeysClient.INSTANCE;
+    private final Screen returnScreen;
     private int selected;
     private int scrollOffset;
     private TextFieldWidget name, code;
@@ -29,7 +30,16 @@ public final class ReKeysScreen extends Screen {
     private boolean waitingForActivation;
     private String waitingLayoutId;
 
-    public ReKeysScreen() { super(Text.literal("ReKeys")); }
+    public ReKeysScreen() { this(null); }
+
+    public ReKeysScreen(Screen returnScreen) {
+        super(Text.literal("ReKeys"));
+        this.returnScreen = returnScreen;
+    }
+
+    @Override public void close() {
+        MinecraftClient.getInstance().setScreen(returnScreen);
+    }
 
     @Override protected void init() {
         selectionButtons.clear();

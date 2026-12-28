@@ -53,6 +53,10 @@ public final class ReKeysClient implements ClientModInitializer {
 
     public void openScreen() { MinecraftClient.getInstance().setScreen(new ReKeysScreen()); }
 
+    public void openScreen(net.minecraft.client.gui.screen.Screen returnScreen) {
+        MinecraftClient.getInstance().setScreen(new ReKeysScreen(returnScreen));
+    }
+
     public KeyLayout find(String id) {
         if (id == null) return null;
         return layouts.stream().filter(layout -> id.equals(layout.id)).findFirst().orElse(null);
