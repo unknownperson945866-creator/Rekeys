@@ -48,6 +48,32 @@ class LayoutStorageTest {
     }
 
     @Test
+    void loadsMoreThanNineLayouts() throws Exception {
+        LayoutStorage storage = new LayoutStorage(tempDir.resolve("many"));
+        for (int i = 0; i < 12; i++) {
+            KeyLayout layout = new KeyLayout();
+            layout.name = "Layout " + i;
+            storage.save(layout);
+        }
+        assertEquals(12, storage.loadAll().size());
+    }
+
+    @Test
+    void oneCorruptFileDoesNotPreventOtherLayoutsLoading() throws Exception {
+        LayoutStorage storage = new LayoutStorage(tempDir.resolve("mixed"));
+        KeyLayout valid = new KeyLayout();
+        valid.name = "Valid";
+        storage.save(valid);
+        Path corrupt = tempDir.resolve("mixed/layouts/corrupt.json");
+        Files.writeString(corrupt, "{ invalid json");
+
+        var loaded = storage.loadAll();
+        assertEquals(1, loaded.size());
+        assertEquals(valid.id, loaded.get(0).id);
+        assertTrue(Files.exists(corrupt), "Corrupt data must be preserved for recovery.");
+    }
+
+    @Test
     void failedDirectoryInitializationIsReported() throws Exception {
         Path root = tempDir.resolve("broken");
         Files.createDirectories(root);

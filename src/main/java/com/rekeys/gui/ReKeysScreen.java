@@ -150,9 +150,14 @@ public final class ReKeysScreen extends Screen {
         button("Restore Backup", x, height - 98, 150, false, () -> status = app.restoreBackup());
         button("Paste Clipboard", x + 160, height - 98, 150, false, () -> {
             String clipboard = MinecraftClient.getInstance().keyboard.getClipboard();
-            code.setText(clipboard);
-            status = "Pasted " + Math.min(clipboard.length(), ShareCode.MAX_CODE_LENGTH)
-                    + " characters. If the code is longer than the limit it will be rejected.";
+            if (clipboard.length() > ShareCode.MAX_CODE_LENGTH) {
+                code.setText("");
+                status = "Clipboard code is too large (" + clipboard.length()
+                        + " characters; limit " + ShareCode.MAX_CODE_LENGTH + ").";
+            } else {
+                code.setText(clipboard);
+                status = "Pasted complete clipboard content (" + clipboard.length() + " characters).";
+            }
         });
         refreshSelectionButtons();
     }
