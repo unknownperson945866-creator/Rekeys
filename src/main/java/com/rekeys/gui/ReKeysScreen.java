@@ -260,7 +260,9 @@ public final class ReKeysScreen extends Screen {
     }
 
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+        // Draw a plain overlay instead of invoking Minecraft's background blur.
+        // The screen may already have a blur pass in this frame.
+        context.fill(0, 0, width, height, 0xA0100C19);
         context.fill(width / 2 - 175, 10, width / 2 + 175, height - 8, 0xE91A1724);
         context.fill(width / 2 - 168, 14, width / 2 + 168, 37, 0xFF30213F);
         context.drawCenteredTextWithShadow(textRenderer, "ReKeys", width / 2, 19, 0xFFD5A5FF);
