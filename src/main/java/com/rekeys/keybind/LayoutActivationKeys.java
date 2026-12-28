@@ -5,7 +5,6 @@ import com.rekeys.layout.KeyLayout;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.LinkedHashMap;
@@ -13,8 +12,6 @@ import java.util.Map;
 
 /** Independent, persistent keybindings for switching layouts. */
 public final class LayoutActivationKeys {
-    private static final KeyBinding.Category CATEGORY =
-            KeyBinding.Category.create(Identifier.of("rekeys", "main"));
     private static final Map<String, KeyBinding> KEYS = new LinkedHashMap<>();
 
     private LayoutActivationKeys() {}
@@ -28,7 +25,7 @@ public final class LayoutActivationKeys {
         InputUtil.Key key = parse(layout.activationKey);
         KeyBinding binding = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.rekeys.activate." + layout.id.replace("-", ""),
-                key.getCategory(), key.getCode(), CATEGORY));
+                key.getCategory(), key.getCode(), ReKeysKeyCategories.MAIN));
         KEYS.put(layout.id, binding);
     }
 
