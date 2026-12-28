@@ -59,12 +59,17 @@ public final class ReKeysScreen extends Screen {
             KeyLayout layout = selected();
             if (layout == null) return;
             var captured = BindingManager.capture(layout.name);
+            var previous = new java.util.LinkedHashMap<>(layout.bindings);
             layout.bindings.clear();
             layout.bindings.putAll(captured.bindings);
             try {
                 app.saveLayoutOrThrow(layout);
                 status = "Saved current controls into '" + layout.name + "'.";
-            } catch (RuntimeException error) { status = "Edit failed: " + error.getMessage(); }
+            } catch (RuntimeException error) {
+                layout.bindings.clear();
+                layout.bindings.putAll(previous);
+                status = "Edit failed: " + error.getMessage();
+            }
         });
         button("Rename", x, 94, 72, true, () -> {
             KeyLayout layout = selected();
@@ -94,6 +99,7 @@ public final class ReKeysScreen extends Screen {
             try {
                 app.removeLayout(layout);
                 selected = Math.max(0, Math.min(selected, app.layouts.size() - 1));
+                scrollOffset = Math.min(scrollOffset, Math.max(0, app.layouts.size() - visibleRows()));
                 name.setText(selected() == null ? "" : selected().name);
                 status = "Layout deleted.";
             } catch (RuntimeException error) { status = "Delete failed: " + error.getMessage(); }

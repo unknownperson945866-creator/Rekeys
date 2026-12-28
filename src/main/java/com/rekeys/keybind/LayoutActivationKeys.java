@@ -115,7 +115,13 @@ public final class LayoutActivationKeys {
             return InputUtil.UNKNOWN_KEY;
         }
         try {
-            return InputUtil.fromTranslationKey(translation);
+            InputUtil.Key key = InputUtil.fromTranslationKey(translation);
+            if (!translation.equals(key.getTranslationKey())
+                    && !translation.endsWith(".unbound") && !translation.endsWith(".unknown")) {
+                System.err.println("[ReKeys] Unknown activation key '" + translation + "'.");
+                return InputUtil.UNKNOWN_KEY;
+            }
+            return key;
         } catch (RuntimeException error) {
             System.err.println("[ReKeys] Invalid saved activation key '" + translation + "': " + error.getMessage());
             return InputUtil.UNKNOWN_KEY;

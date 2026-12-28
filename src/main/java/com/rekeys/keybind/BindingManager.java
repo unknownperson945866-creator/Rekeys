@@ -51,9 +51,10 @@ public final class BindingManager {
             }
             try {
                 InputUtil.Key key = InputUtil.fromTranslationKey(translationKey);
-                if (key == null) {
+                if (key == null || (!translationKey.equals(key.getTranslationKey())
+                        && !translationKey.endsWith(".unknown") && !translationKey.endsWith(".unbound"))) {
                     invalid++;
-                    errors.add(id + ": saved key value could not be decoded.");
+                    errors.add(id + ": saved key value '" + translationKey + "' could not be decoded.");
                 } else if (translationKey.equals(binding.getBoundKeyTranslationKey())) {
                     unchanged++;
                 } else {
