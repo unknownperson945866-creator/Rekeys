@@ -24,7 +24,7 @@ public final class ReKeysClient implements ClientModInitializer {
   INSTANCE=this;
   try{storage=new LayoutStorage();layouts.addAll(storage.loadAll());}
   catch(IOException e){System.err.println("[ReKeys] Storage error: "+e.getMessage());}
-  ClientTickEvents.END_CLIENT_TICK.register(client->{if(client.options!=null&&client.options.inventoryKey.wasPressed()&&client.player!=null&&client.player.isSneaking()){} });
+  com.rekeys.keybind.OpenSettingsKey.register();
  }
  public void openScreen(){MinecraftClient.getInstance().setScreen(new ReKeysScreen());}
  public KeyLayout find(String id){return layouts.stream().filter(l->l.id.equals(id)).findFirst().orElse(null);}
