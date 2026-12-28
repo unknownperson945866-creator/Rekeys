@@ -1,1 +1,12 @@
-{"required":true,"package":"com.rekeys.mixin","compatibilityLevel":"JAVA_21","client":["KeyBindingAccessor","GameMenuScreenMixin"],"injectors":{"defaultRequire":1}}
+{
+  "schemaVersion": 1,
+  "package": "com.rekeys.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "rekeys-refmap.json",
+  "client": [
+    "KeyBindingAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
