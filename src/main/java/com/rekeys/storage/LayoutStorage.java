@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.rekeys.config.ReKeysConfig;
 import com.rekeys.layout.KeyLayout;
 import net.fabricmc.loader.api.FabricLoader;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -23,10 +24,15 @@ public final class LayoutStorage {
     public List<KeyLayout> loadAll() throws IOException {
         List<KeyLayout> out = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.json")) {
-            for (Path path : stream) try {
-                KeyLayout layout = GSON.fromJson(Files.readString(path), KeyLayout.class);
-                if (layout != null && layout.id != null && layout.bindings != null) out.add(layout);
-            } catch (RuntimeException ignored) { }
+            for (Path path : stream) {
+                try {
+                    KeyLayout layout = GSON.fromJson(Files.readString(path), KeyLayout.class);
+                    if (layout != null && layout.id != null && layout.bindings != null) out.add(layout);
+                    else System.err.println("[ReKeys] Skipped invalid layout file: " + path.getFileName());
+                } catch (RuntimeException error) {
+                    System.err.println("[ReKeys] Could not load " + path.getFileName() + ": " + error.getMessage());
+                }
+            }
         }
         return out;
     }
@@ -37,45 +43,71 @@ public final class LayoutStorage {
         try {
             ReKeysConfig config = GSON.fromJson(Files.readString(path), ReKeysConfig.class);
             return config == null ? new ReKeysConfig() : config;
-        } catch (RuntimeException ignored) { return new ReKeysConfig(); }
+        } catch (RuntimeException error) {
+            System.err.println("[ReKeys] Could not read config.json: " + error.getMessage());
+            return new ReKeysConfig();
+        }
     }
 
     public void save(KeyLayout layout) throws IOException {
+        if (layout == null || layout.id == null || layout.id.isBlank() || layout.bindings == null) {
+            throw new IOException("Cannot save an invalid layout.");
+        }
         layout.updatedAt = System.currentTimeMillis();
-        atomic(dir.resolve(clean(layout.name) + "-" + layout.id.substring(0, 8) + ".json"), GSON.toJson(layout));
+        atomic(dir.resolve(clean(layout.name) + "-" + idPrefix(layout.id) + ".json"), GSON.toJson(layout));
     }
 
     public void delete(KeyLayout layout) throws IOException {
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*-" + layout.id.substring(0, 8) + ".json")) {
+        if (layout == null || layout.id == null) throw new IOException("Cannot delete an invalid layout.");
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*-" + idPrefix(layout.id) + ".json")) {
             for (Path path : stream) Files.deleteIfExists(path);
         }
     }
 
     public void backup(String label, String json) throws IOException {
-        atomic(root.resolve("backups").resolve(System.currentTimeMillis() + "-" + clean(label) + ".json"), json);
+        String unique = System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 8);
+        atomic(root.resolve("backups").resolve(unique + "-" + clean(label) + ".json"), json);
     }
 
-    public void saveConfig(String json) throws IOException { atomic(root.resolve("config.json"), json); }
+    public void saveConfig(String json) throws IOException {
+        atomic(root.resolve("config.json"), json);
+    }
 
     public void restoreLatestBackup() throws IOException {
         Path backups = root.resolve("backups");
         Path latest = null;
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(backups, "*.json")) {
-            for (Path path : stream)
-                if (latest == null || Files.getLastModifiedTime(path).compareTo(Files.getLastModifiedTime(latest)) > 0) latest = path;
+            for (Path path : stream) {
+                if (latest == null || Files.getLastModifiedTime(path).compareTo(Files.getLastModifiedTime(latest)) > 0)
+                    latest = path;
+            }
         }
-        if (latest == null) throw new IOException("No backup exists");
-        String json = Files.readString(latest);
-        KeyLayout backup = GSON.fromJson(json, KeyLayout.class);
-        if (backup == null || backup.bindings == null) throw new IOException("Backup is invalid");
-        com.rekeys.keybind.BindingManager.apply(backup);
+        if (latest == null) throw new IOException("No backup exists.");
+        KeyLayout backup;
+        try {
+            backup = GSON.fromJson(Files.readString(latest), KeyLayout.class);
+        } catch (RuntimeException error) {
+            throw new IOException("Latest backup is invalid: " + error.getMessage(), error);
+        }
+        if (backup == null || backup.bindings == null) throw new IOException("Latest backup is invalid.");
+        var result = com.rekeys.keybind.BindingManager.apply(backup);
+        if (!result.successful()) {
+            throw new IOException("Backup found, but no bindings could be restored (0/" + result.requested() + ").");
+        }
     }
 
     private void atomic(Path path, String value) throws IOException {
         Path temp = path.resolveSibling(path.getFileName() + ".tmp");
         Files.writeString(temp, value, StandardCharsets.UTF_8);
-        try { Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-        catch (AtomicMoveNotSupportedException ignored) { Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING); }
+        try {
+            Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ignored) {
+            Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static String idPrefix(String id) {
+        return id.substring(0, Math.min(8, id.length()));
     }
 
     private static String clean(String value) {
