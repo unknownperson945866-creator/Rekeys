@@ -21,6 +21,7 @@ public final class ReKeysScreen extends Screen {
     private TextFieldWidget name, code;
     private String status = "Select a layout. Save Current captures your current controls.";
     private boolean waitingForActivation;
+    private String waitingLayoutId;
 
     public ReKeysScreen() { super(Text.literal("ReKeys")); }
 
@@ -81,16 +82,23 @@ public final class ReKeysScreen extends Screen {
             KeyLayout layout = selected();
             if (layout != null) {
                 var conflicts = BindingManager.conflicts(layout);
-                app.activate(layout.id);
-                status = conflicts.isEmpty() ? "Applied " + layout.name :
-                        "Applied with " + conflicts.size() + " duplicate key assignments (vanilla conflict UI can resolve).";
+                BindingManager.ApplyResult result = app.activate(layout.id);
+                status = result.applied() > 0
+                        ? "Applied " + result.applied() + "/" + result.requested() + " bindings."
+                        : "Apply failed: 0/" + result.requested() + " bindings applied.";
+                if (!conflicts.isEmpty()) status += " " + conflicts.size() + " duplicate assignments.";
             }
         });
 
         button("Set Activation Key", x, height - 72, 150, () -> {
-            if (selected() != null) {
+            KeyLayout layout = selected();
+            if (layout != null) {
+                // The click that opened capture is already being handled by this button.
+                // Capture starts on the next input event, never on the initiating click.
+                waitingLayoutId = layout.id;
                 waitingForActivation = true;
-                status = "Press a keyboard or mouse button. Escape cancels; Backspace unbinds.";
+                status = "Press a keyboard key or mouse button for '" + layout.name
+                        + "'. Escape cancels; Backspace unbinds.";
             }
         });
         button("Copy Export", x + 160, height - 72, 150, () -> {
@@ -99,20 +107,26 @@ public final class ReKeysScreen extends Screen {
                 String share = app.exportCode(layout);
                 code.setText(share);
                 MinecraftClient.getInstance().keyboard.setClipboard(share);
-                status = "Share code copied to clipboard.";
+                status = share.isBlank() ? "Export failed." : "Share code copied to clipboard.";
             }
         });
         button("Import & Apply", x, height - 20, 150, () -> {
-            app.importCode(code.getText().trim());
-            status = "Import requested; check chat for validation errors.";
+            status = app.importCode(code.getText().trim());
+            if (app.config.activeLayoutId != null && !app.config.activeLayoutId.isBlank()) {
+                KeyLayout active = app.find(app.config.activeLayoutId);
+                if (active != null) {
+                    selected = app.layouts.indexOf(active);
+                    name.setText(active.name);
+                }
+            }
         });
         button("Restore Previous", x + 160, height - 20, 150, () -> {
             app.restorePrevious();
-            status = "Previous layout restored when available.";
+            status = "Previous layout restore requested.";
         });
         button("Restore Backup", x, height - 98, 150, () -> {
             app.restoreBackup();
-            status = "Latest backup restore requested.";
+            status = "Latest backup restore requested; see chat/log for any error.";
         });
         button("Paste Clipboard", x + 160, height - 98, 150, () -> {
             code.setText(MinecraftClient.getInstance().keyboard.getClipboard());
@@ -138,6 +152,7 @@ public final class ReKeysScreen extends Screen {
         if (waitingForActivation) {
             if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
                 waitingForActivation = false;
+                waitingLayoutId = null;
                 status = "Activation key assignment cancelled.";
                 return true;
             }
@@ -153,6 +168,8 @@ public final class ReKeysScreen extends Screen {
 
     @Override public boolean mouseClicked(Click click, boolean doubled) {
         if (waitingForActivation) {
+            // GLFW mouse-button events are also the input path used by Android launchers
+            // that translate touchscreen taps into mouse clicks.
             assignActivation(InputUtil.Type.MOUSE.createFromCode(click.button()));
             return true;
         }
@@ -166,12 +183,20 @@ public final class ReKeysScreen extends Screen {
     }
 
     private void assignActivation(InputUtil.Key key) {
-        KeyLayout layout = selected();
-        if (layout != null) {
-            LayoutActivationKeys.setBoundKey(layout, key);
-            status = "Activation key: " + key.getTranslationKey();
-        }
+        String targetId = waitingLayoutId;
         waitingForActivation = false;
+        waitingLayoutId = null;
+        KeyLayout layout = app.find(targetId);
+        if (layout == null) {
+            status = "Activation key assignment failed: layout no longer exists.";
+            return;
+        }
+        try {
+            LayoutActivationKeys.setBoundKey(layout, key);
+            status = "Activation key for '" + layout.name + "': " + key.getLocalizedText().getString();
+        } catch (RuntimeException error) {
+            status = "Activation key assignment failed: " + error.getMessage();
+        }
     }
 
     @Override public void render(DrawContext context, int mouseX, int mouseY, float delta) {
@@ -188,13 +213,14 @@ public final class ReKeysScreen extends Screen {
         for (int i = 0; i < app.layouts.size() && i < 9; i++) {
             KeyLayout layout = app.layouts.get(i);
             String marker = i == selected ? "» " : "  ";
-            String key = LayoutActivationKeys.getBoundKey(layout.id);
+            String key = LayoutActivationKeys.getBoundKeyDisplay(layout.id);
             context.drawTextWithShadow(textRenderer, marker + layout.name, width / 2 - 145, y,
                     i == selected ? 0xFFD5A5FF : 0xFFE8E2EE);
             context.drawTextWithShadow(textRenderer, key, width / 2 + 12, y, 0xFFB8AFC2);
             y += 19;
         }
-        context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 123, 0xFFE0C8FF);
+        String visibleStatus = textRenderer.trimToWidth(status, 320);
+        context.drawCenteredTextWithShadow(textRenderer, visibleStatus, width / 2, height - 123, 0xFFE0C8FF);
     }
 
     @Override public boolean shouldPause() { return false; }
