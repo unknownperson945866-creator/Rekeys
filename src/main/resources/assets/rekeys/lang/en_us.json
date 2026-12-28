@@ -1,4 +1,6 @@
 {
- "category.rekeys":"ReKeys",
- "key.rekeys.open":"Open ReKeys Settings"
+  "category.rekeys": "ReKeys",
+  "key.rekeys.open": "Open ReKeys Settings",
+  "key.rekeys.restore_previous": "Restore Previous Layout",
+  "key.rekeys.activate": "Activate Layout"
 }
