@@ -24,11 +24,46 @@ jobs:
       - name: Verify remapped production JAR
         shell: bash
         run: |
+          set -euo pipefail
           JAR="build/libs/rekeys-1.0.0.jar"
           test -s "$JAR"
-          jar tf "$JAR" | grep -q '^fabric.mod.json$'
-          jar tf "$JAR" | grep -q '^com/rekeys/ReKeysClient.class$'
-          echo "Verified installable remapped JAR: $JAR"
+
+          jar tf "$JAR" | grep -qx 'fabric.mod.json'
+          jar tf "$JAR" | grep -qx 'com/rekeys/ReKeysClient.class'
+          jar tf "$JAR" | grep -qx 'com/rekeys/mixin/KeyBindingAccessor.class'
+          jar tf "$JAR" | grep -qx 'rekeys.mixins.json'
+
+          if jar tf "$JAR" | grep -q 'GameMenuScreenMixin'; then
+            echo "Obsolete GameMenuScreenMixin is still packaged."
+            exit 1
+          fi
+          if jar tf "$JAR" | grep -qx 'rekeys-refmap.json'; then
+            echo "Unexpected legacy refmap packaged with Loom's remapper mode."
+            exit 1
+          fi
+
+          unzip -p "$JAR" rekeys.mixins.json > build/rekeys.mixins.production.json
+          if grep -q '"refmap"' build/rekeys.mixins.production.json; then
+            echo "Mixin config still points at a refmap that is not used."
+            exit 1
+          fi
+          grep -q '"KeyBindingAccessor"' build/rekeys.mixins.production.json
+          if grep -q 'GameMenuScreenMixin' build/rekeys.mixins.production.json; then
+            echo "Obsolete mixin remains in the production config."
+            exit 1
+          fi
+
+          # Inspect the actual remapped accessor annotation in the production JAR.
+          javap -v -classpath "$JAR" com.rekeys.mixin.KeyBindingAccessor > build/accessor-production.txt
+          grep -q 'org.spongepowered.asm.mixin.gen.Accessor' build/accessor-production.txt
+          if grep -q 'KEYS_BY_ID' build/accessor-production.txt; then
+            echo "Accessor target was not remapped from the Yarn name."
+            cat build/accessor-production.txt
+            exit 1
+          fi
+          echo "Production accessor annotation after remapping:"
+          grep -A4 -B2 'org.spongepowered.asm.mixin.gen.Accessor' build/accessor-production.txt || true
+          echo "Verified remapped production JAR: $JAR"
       - name: Report executed test results
         if: always()
         shell: bash
