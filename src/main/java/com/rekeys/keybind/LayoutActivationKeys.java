@@ -5,13 +5,18 @@ import com.rekeys.layout.KeyLayout;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Independent, persistent keybindings for switching layouts. */
 public final class LayoutActivationKeys {
+    private static final KeyBinding.Category CATEGORY =
+            KeyBinding.Category.create(Identifier.of("rekeys", "main"));
     private static final Map<String, KeyBinding> KEYS = new LinkedHashMap<>();
+
     private LayoutActivationKeys() {}
 
     public static void registerAll() {
@@ -23,8 +28,7 @@ public final class LayoutActivationKeys {
         InputUtil.Key key = parse(layout.activationKey);
         KeyBinding binding = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.rekeys.activate." + layout.id.replace("-", ""),
-                key.getCategory() == InputUtil.Type.MOUSE ? InputUtil.Type.MOUSE : InputUtil.Type.KEYSYM,
-                key.getCode(), "category.rekeys"));
+                key.getCategory(), key.getCode(), CATEGORY));
         KEYS.put(layout.id, binding);
     }
 
@@ -36,7 +40,7 @@ public final class LayoutActivationKeys {
 
     public static String getBoundKey(String layoutId) {
         KeyBinding binding = KEYS.get(layoutId);
-        return binding == null ? "key.keyboard.unbound" : binding.getBoundKey().getTranslationKey();
+        return binding == null ? "key.keyboard.unbound" : binding.getBoundKeyTranslationKey();
     }
 
     public static void setBoundKey(KeyLayout layout, InputUtil.Key key) {
@@ -51,8 +55,11 @@ public final class LayoutActivationKeys {
     }
 
     private static InputUtil.Key parse(String translation) {
-        try { return InputUtil.fromTranslationKey(translation); }
-        catch (RuntimeException ignored) { return InputUtil.fromKeyCode(GLFW.GLFW_KEY_UNKNOWN, 0); }
+        try {
+            return InputUtil.fromTranslationKey(translation);
+        } catch (RuntimeException ignored) {
+            return InputUtil.fromKeyCode(new net.minecraft.client.input.KeyInput(GLFW.GLFW_KEY_UNKNOWN, 0, 0));
+        }
     }
 
     private static final class MinecraftOptionsSave {
