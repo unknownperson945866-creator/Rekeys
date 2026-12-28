@@ -29,8 +29,10 @@ class ShareCodeTest {
         KeyLayout original = new KeyLayout();
         original.bindings.put("key.forward", "key.keyboard.w");
         String exported = ShareCode.encode(original);
-        String corrupted = exported.substring(0, exported.length() - 1)
-                + (exported.endsWith("A") ? "B" : "A");
+        char firstChecksumChar = exported.charAt("REKEYS1-".length());
+        String corrupted = exported.substring(0, "REKEYS1-".length())
+                + (firstChecksumChar == '0' ? '1' : '0')
+                + exported.substring("REKEYS1-".length() + 1);
 
         assertThrows(java.io.IOException.class, () -> ShareCode.decode(corrupted));
     }
