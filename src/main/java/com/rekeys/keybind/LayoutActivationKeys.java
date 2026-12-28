@@ -39,11 +39,14 @@ public final class LayoutActivationKeys {
 
     public static void tick() {
         MinecraftClient client = MinecraftClient.getInstance();
-        // Do not consume activation presses while a screen or text editor is open.
-        if (client.currentScreen != null || client.player == null) return;
+        boolean gameplayInputAllowed = client.currentScreen == null && client.player != null;
         for (Map.Entry<String, KeyBinding> entry : KEYS.entrySet()) {
-            if (ReKeysClient.INSTANCE.find(entry.getKey()) == null) continue;
-            if (entry.getValue().wasPressed()) ReKeysClient.INSTANCE.activate(entry.getKey());
+            // Always drain queued presses. Otherwise a press made while chat or a GUI is
+            // open could activate unexpectedly after the screen closes.
+            boolean pressed = entry.getValue().wasPressed();
+            if (pressed && gameplayInputAllowed && ReKeysClient.INSTANCE.find(entry.getKey()) != null) {
+                ReKeysClient.INSTANCE.activate(entry.getKey());
+            }
         }
     }
 
