@@ -5,20 +5,16 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public final class OpenSettingsKey {
-    private static final KeyBinding.Category CATEGORY =
-            KeyBinding.Category.create(Identifier.of("rekeys", "main"));
-
     private OpenSettingsKey() { }
 
     public static void register() {
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.rekeys.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, CATEGORY));
+                "key.rekeys.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, ReKeysKeyCategories.MAIN));
         KeyBinding restore = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.rekeys.restore_previous", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY));
+                "key.rekeys.restore_previous", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, ReKeysKeyCategories.MAIN));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (open.wasPressed()) ReKeysClient.INSTANCE.openScreen();
             if (restore.wasPressed()) ReKeysClient.INSTANCE.restorePrevious();
